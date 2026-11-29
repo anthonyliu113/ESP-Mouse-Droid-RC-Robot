@@ -1,6 +1,6 @@
 # ESP-Mouse-Droid-RC-Robot
 
-A Star Wars MSE-6 "mouse droid" replica built around two ESP32 boards linked by a custom ESP-NOW radio protocol, with Ackermann steering, closed-loop-free motor control, onboard audio, and a fully field-calibratable remote.
+A Star Wars MSE-6 "mouse droid" replica built around two ESP32 boards linked by a custom ESP-NOW radio protocol, with Ackermann steering, open-loop 20 kHz PWM drive, onboard audio, and a field-calibratable remote. All electronics are hand-wired on perfboard.
 
 ## Overview
 
@@ -27,10 +27,13 @@ This project is a two-part system: a handheld **remote** (ESP32-S3) and the **dr
 | 2x N20 1000RPM gear motors | Drivetrain |
 | Hobby servo | Ackermann front-axle steering |
 | DFRobot DFPlayer Mini | MP3 audio playback |
-| Character LCD (serial) | Remote status display |
+| Parallax-style serial 16x2 LCD | Remote status display |
 | 2x analog joysticks + 3 switches | Remote input |
+| WS2812 (onboard the S3-Zero) | Droid status LED |
+| OVONIC 2S 800 mAh LiPo | Droid battery (upgrade being fitted) |
+| Perfboard | All wiring hand-soldered, no custom PCB |
 
-*(Battery and full wiring/enclosure details — add once finalized.)*
+<!-- TODO(Anthony): add a wiring diagram or a labeled photo of the perfboard. -->
 
 ## How It Works
 
@@ -46,15 +49,25 @@ Because analog joysticks vary board-to-board, the remote supports a guided calib
 ### Audio
 Sound playback is edge-triggered — a clip fires only when the incoming `sound` byte changes — so holding the button doesn't spam the DFPlayer with repeated play commands.
 
+## Debugging notes
+
+Getting from "compiles" to "drives" took more time than writing the code. The main problems:
+
+- **LEDC channel conflict.** The two 20 kHz motor PWMs and the 50 Hz servo signal all come from the ESP32's LEDC peripheral, and a servo library's channel collided with the motor channels. The fix was driving the servo directly with the Arduino-ESP32 3.x per-pin `ledcAttach()` API at 50 Hz / 14-bit, alongside the motors at 20 kHz / 8-bit.
+- **DFPlayer serial timing.** The DFPlayer Mini is picky on its serial link. It's started with ACK disabled and a reset at boot, gets a 1 kΩ series resistor on the S3 TX → DFPlayer RX line, and only receives a play command when the `sound` byte *changes*, not on every 20 ms packet.
+- **TB6612 wiring.** STBY and VCC both have to be tied to 3V3, or the outputs stay disabled no matter what the PWM pins do.
+
+- **C3 → S3 move.** The droid started on an ESP32-C3-Zero and moved to the ESP32-S3-Zero. Pins changed (the onboard LED is GPIO21 on the S3, not GPIO10), and so did the MAC address the remote targets.
+
+The WS2812 boot colors (purple → blue → cyan → red/green, orange on radio failure) exist because of these bugs. They show where boot stalls without a serial monitor attached.
+
 ## Repository Structure
 
 ```
 /remote     - ESP32-S3 remote control sketch
 /droid      - ESP32-S3-Zero droid sketch
-/docs       - wiring notes, photos, and video
+/images     - photos and video
 ```
-
-*(Update paths once uploaded.)*
 
 ## Build & Flash
 
@@ -65,8 +78,17 @@ Sound playback is edge-triggered — a clip fires only when the incoming `sound`
 
 ## Media
 
-*(Photos/video of the finished droid go here.)*
+<!-- TODO(Anthony): add images/droid.jpg and a short driving clip, then uncomment:
+![Mouse droid](images/droid.jpg) -->
 
 ## Status
 
-Core RC system, steering, failsafe, and audio are complete and working. Remaining: battery upgrade and internal wire management.
+Core RC system, steering, failsafe, and audio are complete and working. Remaining: fitting the 2S LiPo and internal wire management.
+
+## Author
+
+**Anthony Connolly** ([@anthonyliu113](https://github.com/anthonyliu113)), Electrical Engineering, Wentworth Institute of Technology
+
+## License
+
+MIT, see [LICENSE](LICENSE).
